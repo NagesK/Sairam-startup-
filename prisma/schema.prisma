@@ -1,0 +1,180 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum FounderType {
+  FACULTY
+  STUDENT
+  FOUNDER
+  ALUMNI
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  VIEWER
+}
+
+enum DocumentType {
+  INCORPORATION_CERTIFICATE
+  MOU_AGREEMENT
+  ITR
+  DPIIT
+  LOI
+  ROC
+  COMPANY_PAN
+  COMPANY_AADHAR
+  GST_CERTIFICATE
+  SANCTION_ORDER
+  INVESTMENT_PROOF
+  GST_PROOF
+  PATENTS_PROOF
+  COPYRIGHTS_PROOF
+  TRADEMARK_PROOF
+  OTHER
+}
+
+enum MouStatus {
+  ACTIVE
+  NO
+  EXPIRED
+  SOON_TO_EXPIRE
+}
+
+enum StartupStage {
+  PRESEED
+  INVESTMENT
+  REVENUE
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum Department {
+  CSE
+  ECE
+  MECH
+  CIVIL
+  EEE
+  IT
+  AIDS
+  CSBS
+  EI
+  MECHATRONICS
+  CCE
+  AIML
+  CYBERSECURITY
+  IOT
+  EICE
+  CSE_MTECH
+}
+
+model Startup {
+  id                        String       @id @default(uuid()) @db.Uuid
+  slNo                      Int          @unique @map("sl_no")
+  incubateeName             String       @db.VarChar(255) @map("incubatee_name")
+  approvalStatus            ApprovalStatus @default(APPROVED) @map("approval_status")
+  dateOfRegistration        DateTime?    @db.Date @map("date_of_registration")
+  dateOfJoining             DateTime?    @db.Date @map("date_of_joining")
+  isOperational             Boolean      @default(true) @map("is_operational")
+  isOperationalAsOnDate     Boolean      @default(true) @map("is_operational_as_on_date")
+  yearsSurvived             Decimal?     @db.Decimal(4, 1) @map("years_survived")
+  websiteUrl                String?      @map("website_url")
+  sector                    String?      @db.VarChar(255)
+  sectorDetail              String?      @map("sector_detail")
+  sdgGoals                  String?      @db.VarChar(255) @map("sdg_goals")
+  address                   String?
+  founderType               FounderType? @map("founder_type")
+  contactName               String?      @db.VarChar(255) @map("contact_name")
+  contactEmail              String?      @db.VarChar(255) @map("contact_email")
+  contactMobile             String?      @db.VarChar(20) @map("contact_mobile")
+  whatsappGroup             Boolean      @default(false) @map("whatsapp_group")
+  founderCommunity          String?      @db.VarChar(100) @map("founder_community")
+  cinNumber                 String?      @unique @db.VarChar(50) @map("cin_number")
+  gstNumber                 String?      @db.VarChar(20) @map("gst_number")
+  hasGraduated              Boolean      @default(false) @map("has_graduated")
+  dateOfGraduation          DateTime?    @db.Date @map("date_of_graduation")
+  hasInvestmentAgreement    Boolean      @default(false) @map("has_investment_agreement")
+  incubatorInvested         Boolean      @default(false) @map("incubator_invested")
+  investmentAmountLakh      Decimal?     @db.Decimal(12, 4) @map("investment_amount_lakh")
+  investmentSource          String?      @db.VarChar(100) @map("investment_source")
+  fundsReceived             Decimal?     @db.Decimal(14, 2) @map("funds_received")
+  stage                     StartupStage?
+  hasFollowonInvestment     Boolean      @default(false) @map("has_followon_investment")
+  externalInvestmentLakh    Decimal?     @db.Decimal(12, 4) @map("external_investment_lakh")
+  crossed1CrRevenue         Boolean      @default(false) @map("crossed_1cr_revenue")
+  revenue1CrFy              String?      @db.VarChar(10) @map("revenue_1cr_fy")
+  flagCollegeFunding        Boolean      @default(false) @map("flag_college_funding")
+  flagGrant                 Boolean      @default(false) @map("flag_grant")
+  flagAward                 Boolean      @default(false) @map("flag_award")
+  flagWomen                 Boolean      @default(false) @map("flag_women")
+  flagOutsideInvestment     Boolean      @default(false) @map("flag_outside_investment")
+  mouStatus                 MouStatus?   @map("mou_status")
+  mouStartDate              DateTime?    @db.Date @map("mou_start_date")
+  mouEndDate                DateTime?    @db.Date @map("mou_end_date")
+  createdAt                 DateTime     @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                 DateTime     @updatedAt @db.Timestamptz(6) @map("updated_at")
+  deletedAt                 DateTime?    @db.Timestamptz(6) @map("deleted_at")
+  createdBy                 String?      @db.Uuid @map("created_by")
+
+  ipr       StartupIpr?
+  documents StartupDocument[]
+
+  @@index([incubateeName], map: "idx_startups_incubatee_name")
+  @@index([sector], map: "idx_startups_sector")
+  @@index([contactName], map: "idx_startups_contact_name")
+  @@map("startups")
+}
+
+model StartupIpr {
+  id              String   @id @default(uuid()) @db.Uuid
+  startupId       String   @unique @db.Uuid @map("startup_id")
+  patentsCount    Int      @default(0) @map("patents_count")
+  copyrightsCount Int      @default(0) @map("copyrights_count")
+  trademarksCount Int      @default(0) @map("trademarks_count")
+  institute       String?  @db.VarChar(255)
+  createdAt       DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6) @map("updated_at")
+
+  startup Startup @relation(fields: [startupId], references: [id], onDelete: Cascade)
+
+  @@map("startup_ipr")
+}
+
+model StartupDocument {
+  id            String       @id @default(uuid()) @db.Uuid
+  startupId     String       @db.Uuid @map("startup_id")
+  docType       DocumentType @map("doc_type")
+  fileName      String       @db.VarChar(255) @map("file_name")
+  storagePath   String       @map("storage_path")
+  fileSizeBytes Int          @map("file_size_bytes")
+  mimeType      String       @db.VarChar(100) @map("mime_type")
+  uploadedAt    DateTime     @default(now()) @db.Timestamptz(6) @map("uploaded_at")
+  uploadedBy    String?      @db.Uuid @map("uploaded_by")
+
+  startup Startup @relation(fields: [startupId], references: [id], onDelete: Cascade)
+
+  @@index([startupId, docType], map: "idx_startup_documents_startup_doc_type")
+  @@map("startup_documents")
+}
+
+model User {
+  id        String   @id @db.Uuid
+  fullName  String   @db.VarChar(255) @map("full_name")
+  email     String   @unique @db.VarChar(255)
+  role      UserRole
+  department Department?
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+
+  @@map("users")
+}
