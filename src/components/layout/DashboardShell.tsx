@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell } from "lucide-react";
 import { useExportState } from "@/lib/exportContext";
-import { COLUMN_DEFINITIONS, exportToExcel, exportToPdf } from "@/lib/exportUtils";
+import { COLUMN_DEFINITIONS, exportToExcel } from "@/lib/exportUtils";
 import type { AppRole } from "@/lib/rbac";
 
 type ImportJob = {
@@ -293,7 +293,33 @@ export function DashboardShell({ children, role }: { children: React.ReactNode; 
           if (format === 'excel') {
             exportToExcel(rowsToExport, columnsToExport, `${filename}.xlsx`);
           } else {
-            await exportToPdf(rowsToExport, columnsToExport, `${filename}.pdf`);
+            const response = await fetch("/api/startups/export", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              credentials: "include",
+              body: JSON.stringify({
+                rows: rowsToExport,
+                columns: columnsToExport,
+                filename: `${filename}.pdf`,
+              }),
+            });
+
+            if (!response.ok) {
+              alert("PDF export failed. Please try again.");
+              return;
+            }
+
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `${filename}.pdf`;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
           }
           return;
         }

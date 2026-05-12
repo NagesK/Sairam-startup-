@@ -4,6 +4,7 @@ import * as XLSX from "xlsx";
 import { PassThrough } from "stream";
 import { requireAuth, toServerError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
+import { COLUMN_DEFINITIONS } from "@/lib/exportUtils";
 
 export const runtime = "nodejs";
 
@@ -14,6 +15,14 @@ const formatDateUtc = (value: Date | null): string => {
 
 const stringifyCell = (value: unknown): string => {
   if (value === null || value === undefined) return "";
+  return String(value);
+};
+
+const formatPdfCellValue = (value: unknown): string => {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (value instanceof Date) return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC" }).format(value);
+  if (typeof value === "object") return stringifyCell(value);
   return String(value);
 };
 
@@ -165,6 +174,27 @@ async function buildPdfBuffer(rows: Array<Record<string, unknown>>): Promise<Buf
   return done;
 }
 
+const buildPdfRowsFromSelection = (
+  rows: Array<Record<string, unknown>>,
+  selectedColumns: string[] | undefined,
+) => {
+  const columnsToExport = selectedColumns && selectedColumns.length > 0
+    ? selectedColumns
+    : COLUMN_DEFINITIONS.map((column) => column.key);
+
+  return rows.map((row) => {
+    const flattenedRow: Record<string, unknown> = {};
+
+    for (const key of columnsToExport) {
+      const column = COLUMN_DEFINITIONS.find((definition) => definition.key === key);
+      const label = column?.label || key;
+      flattenedRow[label] = formatPdfCellValue(row[key]);
+    }
+
+    return flattenedRow;
+  });
+};
+
 export async function GET(request: NextRequest) {
   const authResult = await requireAuth("VIEWER");
   if ("error" in authResult) return authResult.error;
@@ -276,6 +306,35 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("[Export] Error occurred:", error);
+    return toServerError(error);
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const authResult = await requireAuth("VIEWER");
+  if ("error" in authResult) return authResult.error;
+
+  try {
+    const body = (await request.json()) as {
+      rows?: Array<Record<string, unknown>>;
+      columns?: string[];
+      filename?: string;
+    };
+
+    const rows = Array.isArray(body.rows) ? body.rows : [];
+    const flattenedData = buildPdfRowsFromSelection(rows, body.columns);
+    const pdfBuffer = await buildPdfBuffer(flattenedData);
+    const filename = body.filename?.trim() || "startup-export.pdf";
+
+    return new NextResponse(new Uint8Array(pdfBuffer), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename=${filename}`,
+      },
+    });
+  } catch (error) {
+    console.error("[Export] PDF POST error occurred:", error);
     return toServerError(error);
   }
 }
