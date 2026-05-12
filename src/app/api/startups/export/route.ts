@@ -32,10 +32,11 @@ const truncateForWidth = (text: string, maxChars: number): string => {
   return `${text.slice(0, Math.max(1, maxChars - 1))}…`;
 };
 
-const resolvePdfFontPath = (candidates: string[], label: string): string => {
+const resolvePdfFontPath = (candidates: string[], label: string): string | null => {
   const fontPath = candidates.find((candidate) => existsSync(candidate));
   if (!fontPath) {
-    throw new Error(`Unable to find a usable ${label} font for PDF export.`);
+    console.warn(`[PDF] No system font found for ${label}, will use PDFKit built-in fonts`);
+    return null;
   }
 
   return fontPath;
@@ -54,25 +55,36 @@ async function buildPdfBuffer(rows: Array<Record<string, unknown>>): Promise<Buf
     ],
     "regular"
   );
-  const boldFontPath = resolvePdfFontPath(
-    [
-      `${windowsFontsRoot}\\arialbd.ttf`,
-      `${windowsFontsRoot}\\segoeuib.ttf`,
-      "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-      "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
-      regularFontPath,
-    ],
-    "bold"
-  );
+  const boldFontCandidates = [
+    `${windowsFontsRoot}\\arialbd.ttf`,
+    `${windowsFontsRoot}\\segoeuib.ttf`,
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
+  ];
+  
+  // Add regularFontPath as last resort for bold if it exists
+  if (regularFontPath) {
+    boldFontCandidates.push(regularFontPath);
+  }
+  
+  const boldFontPath = resolvePdfFontPath(boldFontCandidates, "bold");
 
-  const doc = new PDFDocument({
+  const docConfig: Record<string, unknown> = {
     size: "A3",
     layout: "landscape",
     margin: 20,
     autoFirstPage: false,
-    font: regularFontPath,
-    fontBold: boldFontPath,
-  });
+  };
+
+  // Only set font paths if they were found; otherwise PDFKit uses built-in Helvetica
+  if (regularFontPath) {
+    docConfig.font = regularFontPath;
+  }
+  if (boldFontPath) {
+    docConfig.fontBold = boldFontPath;
+  }
+
+  const doc = new PDFDocument(docConfig);
   doc.addPage({ size: "A3", layout: "landscape", margin: 20 });
   const chunks: Buffer[] = [];
 
@@ -117,6 +129,16 @@ async function buildPdfBuffer(rows: Array<Record<string, unknown>>): Promise<Buf
 
   let y = doc.page.margins.top;
 
+  // Helper to set font - use custom path if available, otherwise use PDFKit's built-in Helvetica
+  const setFont = (fontPath: string | null, isBold: boolean = false) => {
+    if (fontPath) {
+      doc.font(fontPath);
+    } else {
+      const builtInFont = isBold ? "Helvetica-Bold" : "Helvetica";
+      doc.font(builtInFont);
+    }
+  };
+
   const drawHeader = () => {
     let x = doc.page.margins.left;
 
@@ -124,7 +146,8 @@ async function buildPdfBuffer(rows: Array<Record<string, unknown>>): Promise<Buf
     doc.rect(doc.page.margins.left, y, pageWidth, headerHeight).fill("#eef2f7");
     doc.restore();
 
-    doc.font(boldFontPath).fontSize(6).fillColor("#111827");
+    setFont(boldFontPath, true);
+    doc.fontSize(6).fillColor("#111827");
     for (const col of columns) {
       doc.rect(x, y, baseColumnWidth, headerHeight).stroke("#d1d5db");
       doc.text(truncateForWidth(col, maxCharsPerCell), x + 2, y + 4, {
@@ -138,7 +161,7 @@ async function buildPdfBuffer(rows: Array<Record<string, unknown>>): Promise<Buf
     y += headerHeight;
   };
 
-  doc.font(regularFontPath);
+  setFont(regularFontPath);
 
   if (columns.length > 0) {
     drawHeader();
@@ -151,7 +174,8 @@ async function buildPdfBuffer(rows: Array<Record<string, unknown>>): Promise<Buf
       }
 
       let x = doc.page.margins.left;
-      doc.font(regularFontPath).fontSize(6).fillColor("#111827");
+      setFont(regularFontPath);
+      doc.fontSize(6).fillColor("#111827");
 
       for (const col of columns) {
         const cellText = truncateForWidth(stringifyCell(row[col]), maxCharsPerCell);
@@ -167,7 +191,8 @@ async function buildPdfBuffer(rows: Array<Record<string, unknown>>): Promise<Buf
       y += rowHeight;
     }
   } else {
-    doc.font(regularFontPath).fontSize(12).fillColor("#374151").text("No records to export", doc.page.margins.left, y);
+    setFont(regularFontPath);
+    doc.fontSize(12).fillColor("#374151").text("No records to export", doc.page.margins.left, y);
   }
 
   doc.end();
