@@ -326,7 +326,7 @@ export function DashboardShell({ children, role }: { children: React.ReactNode; 
     fileInputRef.current?.click();
   };
 
-  const handleDeleteAllRecords = async () => {
+  const _handleDeleteAllRecords = async () => {
     const confirmed = window.confirm(
       "Delete all startup records? This action cannot be undone.",
     );
@@ -523,13 +523,6 @@ export function DashboardShell({ children, role }: { children: React.ReactNode; 
                         New Entry
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={handleDeleteAllRecords}
-                        className="px-3 py-1 text-xs font-medium bg-red-600 text-white hover:bg-red-700 rounded-md transition-colors"
-                      >
-                        Delete All Records
-                      </button>
                     </>
                   ) : (
                     <button
