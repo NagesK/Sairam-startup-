@@ -290,6 +290,7 @@ export function StartupTable({
   openNewRow = false,
   goLastPage = false,
   onKpiChange,
+  quickFilter = "all",
   role,
   onExportStateChange,
 }: {
@@ -304,6 +305,7 @@ export function StartupTable({
     graduated: number;
     funded: number;
   }) => void;
+  quickFilter?: "all" | "active" | "inactive" | "graduated" | "funded";
   role?: string | null;
   onExportStateChange?: (state: {
     selectedRowIds: Set<string>;
@@ -366,6 +368,11 @@ export function StartupTable({
     const normalizedQuery = searchQuery.trim().toLowerCase();
 
     return localData.filter((row) => {
+      if (quickFilter === "active" && !Boolean(row.isOperational)) return false;
+      if (quickFilter === "inactive" && Boolean(row.isOperational)) return false;
+      if (quickFilter === "graduated" && !Boolean(row.hasGraduated)) return false;
+      if (quickFilter === "funded" && !Boolean(row.incubatorInvested)) return false;
+
       if (normalizedQuery) {
         const rowText = collectSearchableText(row);
         if (!rowText.includes(normalizedQuery)) {
@@ -404,7 +411,7 @@ export function StartupTable({
 
       return true;
     });
-  }, [dateRangeFilters, localData, searchQuery, multiValueFilters, yesNoFilters]);
+  }, [dateRangeFilters, localData, quickFilter, searchQuery, multiValueFilters, yesNoFilters]);
 
   const sortedRows = useMemo(() => {
     const dataset = filteredRows.slice();
@@ -591,6 +598,10 @@ export function StartupTable({
 
     onKpiChange({ total, active, inactive, graduated, funded });
   }, [localData, onKpiChange]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [quickFilter]);
 
   const parseBooleanValue = (value: string) => {
     const normalized = value.toLowerCase();
@@ -1844,12 +1855,12 @@ export function StartupTable({
                   ) : null}
                 </div>
               </th>
+              <th className="px-2 py-1.5 text-left text-[10px] font-medium text-gray-700 border-r border-gray-200 whitespace-nowrap">{renderYesNoFilterHeader("Active/Inactive", "isOperational")}</th>
               <th className="px-2 py-1.5 text-left text-[10px] font-medium text-gray-700 border-r border-gray-200 whitespace-nowrap">{renderColumnHeader("Address for Communication", "address")}</th>
               <th className="px-2 py-1.5 text-left text-[10px] font-medium text-gray-700 border-r border-gray-200 whitespace-nowrap">{renderColumnHeader("Incubatee Website URL", "websiteUrl")}</th>
               <th className="px-2 py-1.5 text-left text-[10px] font-medium text-gray-700 border-r border-gray-200 whitespace-nowrap">{renderSortableColumnHeader("Funds Received", "fundsReceived")}</th>
               <th className="px-2 py-1.5 text-left text-[10px] font-medium text-gray-700 border-r border-gray-200 whitespace-nowrap">{renderColumnHeader("Sanction Order", "sanctionOrder")}</th>
               <th className="px-2 py-1.5 text-left text-[10px] font-medium text-gray-700 border-r border-gray-200 whitespace-nowrap">{renderFilterableColumnHeader("Stage", "stage", STAGE_OPTIONS)}</th>
-              <th className="px-2 py-1.5 text-left text-[10px] font-medium text-gray-700 border-r border-gray-200 whitespace-nowrap">{renderYesNoFilterHeader("Active/Inactive", "isOperational")}</th>
               <th className="px-2 py-1.5 text-left text-[10px] font-medium text-gray-700 border-r border-gray-200 whitespace-nowrap">{renderColumnHeader("Sector of Startups", "sector")}</th>
               <th className="px-2 py-1.5 text-left text-[10px] font-medium text-gray-700 border-r border-gray-200 whitespace-nowrap">{renderFilterableColumnHeader("SDG goals", "sdgGoals", SDG_GOAL_OPTIONS.map(g => ({ value: g, label: g })))}</th>
               <th className="px-2 py-1.5 text-left text-[10px] font-medium text-gray-700 border-r border-gray-200 whitespace-nowrap">{renderColumnHeader("Corporate Identification Number (CIN)", "cinNumber")}</th>
@@ -1969,11 +1980,11 @@ export function StartupTable({
                 <td className="px-2 py-1 border-r border-gray-200"><input type="date" className="rounded border px-1 py-0.5" value={newRowData.mouEndDate} onChange={(e) => updateNewRowField("mouEndDate", e.target.value)} /></td>
                 <td className="px-2 py-1 border-r border-gray-200"><input type="date" className="rounded border px-1 py-0.5" value={newRowData.dateOfJoining} onChange={(e) => updateNewRowField("dateOfJoining", e.target.value)} /></td>
                 <td className="px-2 py-1 border-r border-gray-200"><input type="date" className="rounded border px-1 py-0.5" value={newRowData.dateOfRegistration} onChange={(e) => updateNewRowField("dateOfRegistration", e.target.value)} /></td>
-                <td className="px-2 py-1 border-r border-gray-200"><input className="w-44 rounded border px-1 py-0.5" value={newRowData.address} onChange={(e) => updateNewRowField("address", e.target.value)} /></td>
-                <td className="px-2 py-1 border-r border-gray-200"><input className="w-40 rounded border px-1 py-0.5" value={newRowData.websiteUrl} onChange={(e) => updateNewRowField("websiteUrl", e.target.value)} /></td>
                 <td className="px-2 py-1 border-r border-gray-200">
                   <select className="rounded border px-1 py-0.5" value={newRowData.isOperational} onChange={(e) => updateNewRowField("isOperational", e.target.value)}><option value="true">Active</option><option value="false">Inactive</option></select>
                 </td>
+                <td className="px-2 py-1 border-r border-gray-200"><input className="w-44 rounded border px-1 py-0.5" value={newRowData.address} onChange={(e) => updateNewRowField("address", e.target.value)} /></td>
+                <td className="px-2 py-1 border-r border-gray-200"><input className="w-40 rounded border px-1 py-0.5" value={newRowData.websiteUrl} onChange={(e) => updateNewRowField("websiteUrl", e.target.value)} /></td>
                 <td className="px-2 py-1 border-r border-gray-200"><input className="w-28 rounded border px-1 py-0.5" value={newRowData.sector} onChange={(e) => updateNewRowField("sector", e.target.value)} /></td>
                 <td className="px-2 py-1 border-r border-gray-200">
                   <select className="w-56 rounded border px-1 py-0.5" value={newRowData.sdgGoals} onChange={(e) => updateNewRowField("sdgGoals", e.target.value)}>
@@ -2068,12 +2079,12 @@ export function StartupTable({
                 {renderEditableCell(row.id, "mouEndDate", row.mouEndDate, "date")}
                 {renderEditableCell(row.id, "dateOfJoining", row.dateOfJoining, "date")}
                 {renderEditableCell(row.id, "dateOfRegistration", row.dateOfRegistration, "date")}
+                {renderEditableCell(row.id, "isOperational", row.isOperational, "boolean", "activeInactive")}
                 {renderEditableCell(row.id, "address", row.address)}
                 {renderEditableCell(row.id, "websiteUrl", row.websiteUrl)}
                 {renderEditableCell(row.id, "fundsReceived", row.fundsReceived, "number")}
                 {renderDocumentCell(row, "SANCTION_ORDER", false)}
                 {renderEditableCell(row.id, "stage", row.stage)}
-                {renderEditableCell(row.id, "isOperational", row.isOperational, "boolean", "activeInactive")}
                 {renderEditableCell(row.id, "sector", row.sector)}
                 {renderEditableCell(row.id, "sdgGoals", row.sdgGoals)}
                 {renderEditableCell(row.id, "cinNumber", row.cinNumber)}
